@@ -152,7 +152,7 @@ footer b{color:#fff}
           <li>The car is delivered full and must be returned full with regular gasoline. Extra fees apply for refueling ($90 USD plus fuel), late return ($15 USD per hour), kilometers over 300 per day ($0.15 USD per km), heavy cleaning ($50 USD), smoking ($150 USD) and lost keys ($300 USD).</li>
           <li>The renter pays for any damage, loss or fines during the rental. The vehicle carries its owner's auto policy; this rental does not include coverage purchased for the renter, and payment of any claim is not guaranteed.</li>
           <li>In any accident, call Jaguar Rentals at 999 268 2268 right away and give police and insurers complete, truthful information.</li>
-          <li>A booking deposit of 30% of the rental total (minimum one day's rate) reserves the vehicle. It is nonrefundable and is applied to the rental total. The balance is due before pickup.</li>
+          <li>A booking deposit reserves the vehicle: 30% of the rental total, or 30% of the first month for rentals of 30 days or more (minimum one day's rate). It is nonrefundable and is applied to your rent. The rest of the rental (or of the first month, for monthly and long term rentals) is due before pickup.</li>
           <li>The refundable security deposit is due at pickup and returned within 3 business days, minus any charges.</li>
           <li>If you cancel, the booking deposit is not refunded. Any balance already paid is refunded in full 72 hours or more before pickup, 50% within 72 hours, and not refunded for no shows.</li>
         </ol>
@@ -233,7 +233,7 @@ function renderCars(){
   <div class="rate"><span>Weekly</span><b>${fmt(r.w,cur)}</b></div>
   <div class="rate"><span>Monthly</span><b>${fmt(r.m,cur)}</b></div>
   <div class="rate lt"><span>3+ months, per month</span><b>${fmt(r.l,cur)}</b></div></article>`}).join('');
-  $('depnote').textContent=`Reserve with a 30% nonrefundable booking deposit (minimum one day’s rate), applied to your rental total. A refundable security deposit of ${fmt(DEP[cur][0],cur)} for daily and weekly rentals, or ${fmt(DEP[cur][1],cur)} for monthly and long term, is due at pickup. ${cur==='usd'?'Payable in pesos at the day’s exchange rate.':''}`;
+  $('depnote').textContent=`Reserve with a 30% nonrefundable booking deposit (minimum one day’s rate), applied to your rental. For monthly and long term rentals it’s 30% of the first month only. A refundable security deposit of ${fmt(DEP[cur][0],cur)} for daily and weekly rentals, or ${fmt(DEP[cur][1],cur)} for monthly and long term, is due at pickup. ${cur==='usd'?'Payable in pesos at the day’s exchange rate.':''}`;
   document.querySelectorAll('.seg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.cur===cur));
   estimate();
 }
@@ -249,8 +249,10 @@ function quote(){
   else if(d>=7){total=Math.min(Math.round(r.w*d/7),r.m);plan='Weekly rate'}
   else{total=Math.min(r.d*d,r.w);plan='Daily rate'}
   const dep=DEP[cur][d>=30?1:0];
-  const book=Math.max(Math.round(total*0.3),r.d);
-  return {d,total,plan,dep,book};
+  const first=d>=90?r.l:(d>=30?r.m:total);
+  const book=Math.max(Math.round(first*0.3),r.d);
+  const due=first-book;
+  return {d,total,plan,dep,book,first,due,long:d>=30};
 }
 function estimate(){
   const q=quote();
@@ -275,7 +277,7 @@ $('f1').addEventListener('submit',e=>{
   $('e1').textContent='';
   const car=CARS.find(c=>c.id===$('car').value);
   data={name:$('name').value.trim(),phone:$('phone').value.trim(),email:$('email').value.trim(),car:`${car.name} (${car.tag})`,from:nice($('from').value),to:nice($('to').value),time:$('time').value,lic:$('lic').value.trim(),extra:$('extra').value.trim()||'None',notes:$('notes').value.trim(),q,cur};
-  const rows=[['Renter',data.name],['WhatsApp',data.phone],['Email',data.email],['Vehicle',data.car],['Pickup',`${data.from} at ${data.time}`],['Return',data.to],['Rental days',q.d],['Estimated total',`${fmt(q.total,cur)} (${q.plan.toLowerCase()})`],['Booking deposit (nonrefundable, due to reserve)',fmt(q.book,cur)],['Balance due before pickup',fmt(q.total-q.book,cur)],['Security deposit (refundable, due at pickup)',fmt(q.dep,cur)],['License country',data.lic],['Additional driver',data.extra]];
+  const rows=[['Renter',data.name],['WhatsApp',data.phone],['Email',data.email],['Vehicle',data.car],['Pickup',`${data.from} at ${data.time}`],['Return',data.to],['Rental days',q.d],['Estimated total',`${fmt(q.total,cur)} (${q.plan.toLowerCase()})`],['Booking deposit (nonrefundable, due to reserve)',fmt(q.book,cur)],[q.long?'Rest of first month, due before pickup':'Balance due before pickup',fmt(q.due,cur)],...(q.long?[['Then each month',fmt(q.first,cur)+' on your pickup date']]:[]),['Security deposit (refundable, due at pickup)',fmt(q.dep,cur)],['License country',data.lic],['Additional driver',data.extra]];
   $('sum').innerHTML=rows.map(r=>`<tr><td>${r[0]}</td><td>${String(r[1]).replace(/[<>&]/g,s=>({'<':'&lt;','>':'&gt;','&':'&amp;'}[s]))}</td></tr>`).join('');
   $('sig').value='';$('ok').checked=false;step(2);
 });
@@ -297,7 +299,7 @@ Return: ${data.to}
 Days: ${q.d}
 Estimate: ${fmt(q.total,data.cur)} (${q.plan.toLowerCase()})
 Booking deposit (nonrefundable): ${fmt(q.book,data.cur)}
-Balance before pickup: ${fmt(q.total-q.book,data.cur)}
+${q.long?'Rest of first month before pickup':'Balance before pickup'}: ${fmt(q.due,data.cur)}${q.long?`\nThen each month: ${fmt(q.first,data.cur)}`:''}
 Security deposit (refundable, at pickup): ${fmt(q.dep,data.cur)}
 License country: ${data.lic}
 Additional driver: ${data.extra}${data.notes?`\nNotes: ${data.notes}`:''}
@@ -307,7 +309,7 @@ Signed: ${data.name}
 Date: ${signedAt}`;
   $('msg').textContent=msg;
   try{
-    const body=new URLSearchParams({'form-name':'rental-request',name:data.name,phone:data.phone,email:data.email,vehicle:data.car,pickup_date:data.from,pickup_time:data.time,return_date:data.to,days:String(q.d),rate_plan:q.plan,estimate:fmt(q.total,data.cur),booking_deposit:fmt(q.book,data.cur),balance_due:fmt(q.total-q.book,data.cur),security_deposit:fmt(q.dep,data.cur),currency:data.cur.toUpperCase(),license_country:data.lic,additional_driver:data.extra,notes:data.notes,signature:data.name,signed_at:signedAt,full_message:msg});
+    const body=new URLSearchParams({'form-name':'rental-request',name:data.name,phone:data.phone,email:data.email,vehicle:data.car,pickup_date:data.from,pickup_time:data.time,return_date:data.to,days:String(q.d),rate_plan:q.plan,estimate:fmt(q.total,data.cur),booking_deposit:fmt(q.book,data.cur),balance_due:fmt(q.due,data.cur),security_deposit:fmt(q.dep,data.cur),currency:data.cur.toUpperCase(),license_country:data.lic,additional_driver:data.extra,notes:data.notes,signature:data.name,signed_at:signedAt,full_message:msg});
     fetch('/',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:body.toString()}).catch(()=>{});
   }catch(err){}
   $('wa').href='https://wa.me/529992682268?text='+encodeURIComponent(msg);

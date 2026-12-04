@@ -30,7 +30,8 @@ export default async (req) => {
   else if (d >= 30) { total = Math.round(r.m * d / 30); plan = 'Monthly rate'; }
   else if (d >= 7) { total = Math.min(Math.round(r.w * d / 7), r.m); plan = 'Weekly rate'; }
   else { total = Math.min(r.d * d, r.w); plan = 'Daily rate'; }
-  const deposit = Math.max(Math.round(total * 0.3), r.d);
+  const first = d >= 90 ? r.l : (d >= 30 ? r.m : total);
+  const deposit = Math.max(Math.round(first * 0.3), r.d);
   const C = cur.toUpperCase();
   const clean = (v) => String(v || '').slice(0, 200);
 
@@ -45,7 +46,7 @@ export default async (req) => {
   p.set('line_items[0][price_data][unit_amount]', String(deposit * 100));
   p.set('line_items[0][price_data][product_data][name]', `Booking deposit: ${car.name}`);
   p.set('line_items[0][price_data][product_data][description]',
-    `${b.from} to ${b.to} (${d} days, ${plan.toLowerCase()}). Applied to your rental total of ${total} ${C}. Nonrefundable if you cancel.`);
+    `${b.from} to ${b.to} (${d} days, ${plan.toLowerCase()}). Applied to your rent${d >= 30 ? ` (first month ${first} ${C})` : ` (total ${total} ${C})`}. Nonrefundable if you cancel.`);
   const meta = { renter: clean(b.name), phone: clean(b.phone), vehicle: car.name, pickup: b.from, return: b.to, days: String(d), rental_total: `${total} ${C}`, deposit: `${deposit} ${C}` };
   for (const [k, v] of Object.entries(meta)) {
     p.set(`metadata[${k}]`, v);
